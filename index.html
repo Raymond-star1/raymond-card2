@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>付锐 Raymond · 数字名片</title>
+<style>
+  :root{
+    --ink:#162b2e;
+    --ink-soft:#3c5254;
+    --gold:#a2803c;
+    --gold-soft:#c7ab6d;
+    --paper:#f4f1e9;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;margin:0;overflow:hidden;}
+  body{
+    font-family:"Songti SC","STSong","SimSun",Georgia,serif;
+    color:var(--ink);
+    background:
+      radial-gradient(120% 90% at 50% 8%, #fbf9f3 0%, #f2eee3 45%, #e9e3d4 100%);
+    user-select:none;-webkit-user-select:none;
+    touch-action:none;
+  }
+  /* subtle grain */
+  body::before{
+    content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+    background-image:radial-gradient(rgba(0,0,0,.035) .5px, transparent .5px);
+    background-size:4px 4px;opacity:.5;
+  }
+  .frame{position:fixed;inset:18px;border:1px solid rgba(162,128,60,.35);z-index:1;pointer-events:none;}
+  .frame::before,.frame::after{
+    content:"";position:absolute;width:26px;height:26px;border:1px solid var(--gold);
+  }
+  .frame::before{top:-1px;left:-1px;border-right:none;border-bottom:none;}
+  .frame::after{bottom:-1px;right:-1px;border-left:none;border-top:none;}
+
+  header{position:fixed;top:34px;left:0;right:0;text-align:center;z-index:5;pointer-events:none;}
+  .brand{
+    font-family:Georgia,serif;letter-spacing:.34em;font-size:12px;
+    color:var(--gold);text-transform:uppercase;margin-bottom:8px;
+  }
+  h1{
+    margin:0;font-size:clamp(22px,3.4vw,38px);font-weight:600;
+    letter-spacing:.12em;color:var(--ink);
+  }
+  .subtitle{
+    margin-top:10px;font-size:12px;letter-spacing:.28em;color:var(--ink-soft);
+  }
+
+  #stage{position:fixed;inset:0;z-index:2;transition:opacity .5s ease;}
+  canvas{display:block;}
+
+  .side-note{
+    position:fixed;left:36px;top:50%;transform:translateY(-50%);
+    z-index:5;pointer-events:none;color:var(--ink-soft);
+    font-size:11px;letter-spacing:.2em;line-height:2.1;
+  }
+  .side-note .cn{font-size:13px;color:var(--ink);letter-spacing:.14em;}
+
+  .readout{
+    position:fixed;right:36px;top:50%;transform:translateY(-50%);
+    z-index:5;pointer-events:none;text-align:right;
+    font-family:Georgia,serif;color:var(--ink-soft);font-size:11px;letter-spacing:.14em;line-height:2;
+  }
+  .readout b{display:block;font-size:26px;color:var(--gold);letter-spacing:.05em;font-weight:400;}
+
+  footer{
+    position:fixed;left:0;right:0;bottom:30px;z-index:6;
+    display:flex;flex-direction:column;align-items:center;gap:16px;
+  }
+  .hint{font-size:12px;letter-spacing:.18em;color:var(--ink-soft);}
+  .controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center;}
+  button{
+    font-family:inherit;cursor:pointer;color:var(--ink);
+    background:rgba(255,255,255,.55);
+    border:1px solid rgba(162,128,60,.55);
+    border-radius:999px;padding:9px 18px;font-size:12px;letter-spacing:.12em;
+    transition:all .25s ease;backdrop-filter:blur(6px);
+  }
+  button:hover{background:rgba(162,128,60,.12);border-color:var(--gold);}
+  button.active{background:var(--ink);color:#f7f3ea;border-color:var(--ink);}
+  button .ic{font-size:14px;margin-right:5px;vertical-align:-1px;}
+
+  .magic-btn{
+    font-size:14px;letter-spacing:.22em;padding:13px 34px;
+    background:linear-gradient(135deg,var(--ink),#264345);
+    color:#f7f3ea;border-color:var(--gold);
+    box-shadow:0 8px 26px rgba(22,43,46,.28);
+  }
+  .magic-btn:hover{background:linear-gradient(135deg,#264345,var(--gold));color:#162b2e;}
+  .magic-btn .ic{font-size:16px;}
+
+  .scan-tip{
+    margin-top:2px;font-family:Georgia,serif;font-size:10px;
+    letter-spacing:.24em;color:var(--gold);text-transform:uppercase;
+    opacity:0;transition:opacity .5s ease;
+  }
+
+  /* first-load coach mark */
+  .coach{
+    position:fixed;z-index:8;left:50%;top:70%;transform:translate(-50%,0) scale(.9);
+    color:var(--gold);font-size:13px;letter-spacing:.2em;text-align:center;
+    pointer-events:none;opacity:0;transition:opacity .8s ease, transform .8s ease;
+    text-shadow:0 1px 0 rgba(255,255,255,.8), 0 0 10px rgba(244,241,233,.95);white-space:nowrap;
+  }
+  .coach.show{opacity:1;transform:translate(-50%,0) scale(1);}
+  .coach .hand{font-size:22px;display:inline-block;margin-right:8px;animation:nudge 1.8s ease-in-out infinite;vertical-align:-2px;}
+  @keyframes nudge{0%,100%{transform:translateX(-8px)}50%{transform:translateX(8px)}}
+
+  @media (max-width:640px){
+    .frame{inset:12px;}
+    header{top:24px;}
+    .side-note,.readout{display:none;}
+    footer{bottom:22px;}
+    .hint{font-size:11px;}
+    button{padding:8px 13px;font-size:11px;}
+  }
+</style>
+</head>
+<body>
+  <div class="frame"></div>
+
+  <div id="stage"></div>
+
+
+  <footer>
+    <button id="btnMagic" class="magic-btn"><span class="ic">◈</span>点击一下</button>
+    <div class="scan-tip" id="scanTip">点击二维码 · 直达数字名片</div>
+  </footer>
+
+  <script src="three.min.js"></script>
+  <script src="qrcode.min.js"></script>
+  <script>
+  /* ============================ 配置区 ============================
+     ★ 替换二维码内容：把下面的 qrText 改成你的数字名片网址即可，
+       页面会自动重新生成二维码（方块数量会随链接长度变化，立体字母自动适配）。
+     ============================================================== */
+  const CONFIG = {
+    qrText: 'https://raymond-star1.github.io/raymond-card/', // 数字名片链接
+    errorLevel: 'M',
+    qrVersion: 10,  // 二维码版本(1-40)，越高方块越多、汉字越饱满；链接太长会自动降级
+    towerHeightLabel: '付'
+  };
+
+  // ---------- 工具：种子随机 ----------
+  function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};}
+  const rnd = mulberry32(20261217);
+
+  // ---------- 1. 生成二维码矩阵 ----------
+  // 从目标版本向下尝试，链接过长时自动降级到能容纳的最低版本
+  let qr=null, N=0;
+  for(let v=CONFIG.qrVersion; v>=1; v--){
+    try{
+      const probe=qrcode(v, CONFIG.errorLevel);
+      probe.addData(CONFIG.qrText);
+      probe.make();
+      qr=probe; N=probe.getModuleCount(); break;
+    }catch(e){/* 容量不足，降一级 */}
+  }
+  if(!qr){ qr=qrcode(0,CONFIG.errorLevel); qr.addData(CONFIG.qrText); qr.make(); N=qr.getModuleCount(); }
+
+  const darkCells = [];
+  for(let r=0;r<N;r++){
+    for(let c=0;c<N;c++){
+      if(qr.isDark(r,c)) darkCells.push({r,c});
+    }
+  }
+  const M = darkCells.length;
+
+  // ---------- 2. 尺寸参数 ----------
+  const FLAT = 4.4;                 // 二维码平面边长（世界单位）
+  const cell = FLAT / N;            // 单模块间距
+  const H = 5.4;                    // 建筑高度（世界单位）
+
+  // 平面坐标：把二维码居中，注意 y 轴翻转（矩阵行向下，世界 y 向上）
+  const flatPos = new Float32Array(M*3);
+  for(let i=0;i<M;i++){
+    const {r,c}=darkCells[i];
+    flatPos[i*3+0] = (c-(N-1)/2)*cell;
+    flatPos[i*3+1] = ((N-1)/2-r)*cell;
+    flatPos[i*3+2] = 0;
+  }
+
+  // ---------- 3. 立体汉字 "付" 参数化点云 ----------
+  // 15×17 点阵字形，每格再细分并在 z 方向挤出厚度，形成有立体感的像素汉字。
+  // 用点阵而非系统字体：跨平台字形一致、颗粒感与方块粒子契合。
+  const GLYPHS = {
+    '付': [
+      '0000000000100000',
+      '0000000000111000',
+      '0001100000011000',
+      '0001110000011000',
+      '0001110000011110',
+      '0011100011111111',
+      '0111111111111000',
+      '1111111110011000',
+      '1111100110011000',
+      '1111001111011000',
+      '0011000111011000',
+      '0011000110011000',
+      '0011000011011000',
+      '0011000011111000',
+      '0001000001111000',
+      '0000000000111000'
+    ]
+  };
+  function buildLetters(m){
+    const CW=16, CH=16;                                      // 行楷"付"点阵 16×16（方正协调）
+    const unit=8/CW;                                         // 每格世界尺寸（字总宽约 8）
+    const SUB=3, LAYERS=4;                                   // 每格细分 & z 厚度层
+    const depth=1.0;                                         // 挤出厚度（世界单位）
+
+    // 1) 收集所有实心子格的世界 xy（每个格子细分成 SUB×SUB 个点）
+    const xy=[];
+    const g=GLYPHS['付'];
+    for(let row=0;row<CH;row++){
+      for(let col=0;col<CW;col++){
+        if(g[row][col]!=='1') continue;
+        for(let sy=0;sy<SUB;sy++){
+          for(let sx=0;sx<SUB;sx++){
+            const gx=col + ((sx+0.5)/SUB-0.5);
+            const gy=row + ((sy+0.5)/SUB-0.5);
+            const wx=(gx-(CW-1)/2)*unit;
+            const wy=((CH-1)/2-gy)*unit + 0.15;             // y 翻转 + 轻微上移
+            xy.push([wx,wy]);
+          }
+        }
+      }
+    }
+
+    // 2) 候选点 = xy × z 层
+    const cand=[];
+    for(const [x,y] of xy){
+      for(let l=0;l<LAYERS;l++){
+        const z=(l/(LAYERS-1)-0.5)*depth;
+        cand.push([x,y,z]);
+      }
+    }
+    // 3) 洗牌，令字母/厚度层均匀分到方块（保持确定性）
+    for(let i=cand.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[cand[i],cand[j]]=[cand[j],cand[i]];}
+    // 4) 分配到 m 个方块（极微抖动，避免完全重合）
+    const pts=new Float32Array(m*3);
+    for(let i=0;i<m;i++){
+      const p=cand[i%cand.length];
+      pts[i*3+0]=p[0]+(rnd()-0.5)*unit*0.10;
+      pts[i*3+1]=p[1]+(rnd()-0.5)*unit*0.10;
+      pts[i*3+2]=p[2]+(rnd()-0.5)*0.02;
+    }
+    return pts;
+  }
+  const towerPos = buildLetters(M);
+
+  // 飞散中间态的随机方向
+  const burst=new Float32Array(M*3);
+  for(let i=0;i<M;i++){
+    let x=rnd()*2-1,y=rnd()*2-1,z=rnd()*2-1;
+    const l=Math.hypot(x,y,z)||1;
+    burst[i*3+0]=x/l;burst[i*3+1]=y/l;burst[i*3+2]=z/l;
+  }
+
+  // 颜色：二维码顶行墨绿→底行金，呼应原名片渐变
+  const cTop=[0.09,0.20,0.22], cMid=[0.14,0.42,0.40], cBot=[0.70,0.53,0.23];
+  function gradient(t){
+    const a=t<0.5?cTop:cMid, b=t<0.5?cMid:cBot, k=t<0.5?t/0.5:(t-0.5)/0.5;
+    return [a[0]+(b[0]-a[0])*k, a[1]+(b[1]-a[1])*k, a[2]+(b[2]-a[2])*k];
+  }
+
+  // ---------- 4. Three.js 场景 ----------
+  const stage=document.getElementById('stage');
+  const scene=new THREE.Scene();
+  const camera=new THREE.PerspectiveCamera(42, innerWidth/innerHeight, 0.1, 100);
+  // 自适应相机距离：宽屏保持原构图；窄屏(手机竖屏)自动拉远，保证 "Ray" 横向完整可见
+  function fitCamera(){
+    const aspect = innerWidth/innerHeight;
+    const needed = 14.33 / aspect;   // 让字母组约占屏宽 80%
+    const z = Math.max(14.2, needed);
+    camera.position.set(0,0.15,z);
+    camera.lookAt(0,0.15,0);
+  }
+  fitCamera();
+
+  const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  renderer.setSize(innerWidth,innerHeight);
+  renderer.outputEncoding=THREE.sRGBEncoding;
+  stage.appendChild(renderer.domElement);
+
+  scene.add(new THREE.AmbientLight(0xffffff,0.95));
+  const dir=new THREE.DirectionalLight(0xffffff,0.55);
+  dir.position.set(4,7,8); scene.add(dir);
+  const dir2=new THREE.DirectionalLight(0xffeccc,0.25);
+  dir2.position.set(-6,-3,4); scene.add(dir2);
+
+  const group=new THREE.Group();
+  scene.add(group);
+
+  const geo=new THREE.BoxGeometry(1,1,1);
+  const mat=new THREE.MeshStandardMaterial({roughness:0.42,metalness:0.12});
+  const mesh=new THREE.InstancedMesh(geo,mat,M);
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  group.add(mesh);
+
+  // 两套颜色：平面=高对比深墨绿(保证可扫)，塔=渐变彩色
+  const flatCols=new Float32Array(M*3);
+  const towerCols=new Float32Array(M*3);
+  const DARK=[0.075,0.16,0.17]; // 深墨绿，接近原名片主色
+  // 立体态颜色按字母在世界中的 x 位置从左到右平滑渐变（避免打乱后颜色斑驳）
+  let txMin=Infinity,txMax=-Infinity;
+  for(let i=0;i<M;i++){const x=towerPos[i*3]; if(x<txMin)txMin=x; if(x>txMax)txMax=x;}
+  const txSpan=(txMax-txMin)||1;
+  for(let i=0;i<M;i++){
+    flatCols[i*3+0]=DARK[0]; flatCols[i*3+1]=DARK[1]; flatCols[i*3+2]=DARK[2];
+    const t=(towerPos[i*3]-txMin)/txSpan;   // 字母横向位置 → 渐变
+    const g=gradient(t);
+    towerCols[i*3+0]=g[0];
+    towerCols[i*3+1]=g[1];
+    towerCols[i*3+2]=g[2];
+  }
+  const col=new THREE.Color();
+  for(let i=0;i<M;i++){
+    col.setRGB(towerCols[i*3],towerCols[i*3+1],towerCols[i*3+2]);
+    mesh.setColorAt(i,col);
+  }
+  mesh.instanceColor.needsUpdate=true;
+
+  // 地面柔和投影盘
+  const shadow=new THREE.Mesh(
+    new THREE.CircleGeometry(1.15,48),
+    new THREE.MeshBasicMaterial({color:0x2b3b3a,transparent:true,opacity:0.0,depthWrite:false})
+  );
+  shadow.rotation.x=-Math.PI/2;
+  shadow.position.y=-H/2-0.12;
+  scene.add(shadow);
+
+  // ---------- 5. 状态与交互 ----------
+  let morph=1, morphTarget=1;      // 默认立体汉字 付
+  let rotY=0, rotX=-0.05;           // 整体旋转
+  let autoSpin=true;                // 默认一直旋转
+  let dragging=false, startX=0, startY=0, startMorph=0, lastX=0;
+  let interacted=false;
+
+  const el=renderer.domElement;
+  // ---- 二维码点击热区检测（只有点到飞散聚合后的二维码平面才算）----
+  const raycaster=new THREE.Raycaster();
+  const ndc=new THREE.Vector2();
+  const invM=new THREE.Matrix4();
+  const rayLocal=new THREE.Ray();
+  function isQRMode(){ return morphTarget<0.5 && morph<0.18; }
+  function pointInQR(clientX,clientY){
+    if(!isQRMode()) return false;
+    group.updateMatrixWorld();
+    ndc.x=(clientX/innerWidth)*2-1;
+    ndc.y=-(clientY/innerHeight)*2+1;
+    raycaster.setFromCamera(ndc,camera);
+    rayLocal.copy(raycaster.ray).applyMatrix4(invM.copy(group.matrixWorld).invert());
+    if(Math.abs(rayLocal.direction.z)<1e-6) return false;
+    const tt=-rayLocal.origin.z/rayLocal.direction.z;
+    if(tt<0) return false;
+    const px=rayLocal.origin.x+rayLocal.direction.x*tt;
+    const py=rayLocal.origin.y+rayLocal.direction.y*tt;
+    const half=FLAT/2+cell*0.5;   // 含半个方块边距，手感宽容一点
+    return Math.abs(px)<=half && Math.abs(py)<=half;
+  }
+
+  let dragged=false;
+  function down(x,y){dragging=true;dragged=false;startX=x;startY=y;lastX=x;startMorph=morphTarget;hideCoach();}
+  function move(x,y){
+    if(!dragging) return;
+    if(Math.abs(x-startX)+Math.abs(y-startY) > 8) dragged=true;
+    if(morphTarget<0.5) return;      // 二维码态：不响应拖拽变形，避免误触影响点击
+    const dx=x-lastX; lastX=x;
+    rotY += dx*0.009;
+    morphTarget = Math.max(0,Math.min(1, startMorph - (y-startY)*0.0055));
+    rotX = Math.max(-0.45,Math.min(0.45, (y-startY)*0.0022));
+    syncButtons();
+  }
+  function up(e){
+    dragging=false;
+    if(!interacted) interacted=true;
+    if(e && e.type==='pointerup' && !dragged && pointInQR(e.clientX,e.clientY)){
+      location.href=CONFIG.qrText;   // 点中二维码 → 直达数字名片
+    }
+  }
+  el.addEventListener('pointerdown',e=>{el.setPointerCapture(e.pointerId);down(e.clientX,e.clientY);});
+  el.addEventListener('pointermove',e=>{
+    if(dragging){ move(e.clientX,e.clientY); return; }
+    el.style.cursor = pointInQR(e.clientX,e.clientY) ? 'pointer' : 'default';
+  });
+  el.addEventListener('pointerup',up);
+  el.addEventListener('pointercancel',up);
+  el.addEventListener('pointerleave',()=>{ el.style.cursor='default'; });
+  el.addEventListener('wheel',e=>{
+    e.preventDefault();
+    if(morphTarget<0.5) return;      // 二维码态锁定，滚轮不改变形态
+    morphTarget=Math.max(0,Math.min(1,morphTarget - e.deltaY*0.0008));
+    syncButtons();
+  },{passive:false});
+
+  const btnMagic=document.getElementById('btnMagic');
+  const scanTip=document.getElementById('scanTip');
+
+  // 点一下：付 ↔ 二维码 切换
+  btnMagic.onclick=()=>{
+    if(morphTarget>=0.5){
+      // 当前是 付 → 飞散 morph 成二维码（不加任何卡片）
+      morphTarget=0; rotY=0; rotX=0; autoSpin=false;
+    }else{
+      // 当前是二维码 → 变回 付 继续旋转
+      morphTarget=1; rotX=-0.05; autoSpin=true;
+    }
+    el.style.cursor='default';
+    syncButtons();
+  };
+
+  function syncButtons(){
+    var isFu = morphTarget>=0.5;
+    btnMagic.innerHTML = isFu
+      ? '<span class="ic">◈</span>点击一下'
+      : '<span class="ic">▦</span>变回 付';
+    scanTip.style.opacity = isFu ? '0' : '1';
+  }
+
+  function hideCoach(){}
+
+  addEventListener('resize',()=>{
+    camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
+    fitCamera();
+    renderer.setSize(innerWidth,innerHeight);
+  });
+
+  // ---------- 6. 渲染循环 ----------
+  const dummy=new THREE.Object3D();
+  const ease=t=>t*t*(3-2*t);
+  let lastColorT=-1;
+  function animate(){
+    requestAnimationFrame(animate);
+    morph += (morphTarget-morph)*0.08;
+    if(autoSpin && morph>0.2) rotY += 0.0035;
+
+    const t=ease(Math.max(0,Math.min(1,morph)));
+
+    // 颜色过渡（仅在变化时更新）
+    if(Math.abs(t-lastColorT)>0.008){
+      for(let i=0;i<M;i++){
+        col.setRGB(
+          flatCols[i*3]  +(towerCols[i*3]  -flatCols[i*3])*t,
+          flatCols[i*3+1]+(towerCols[i*3+1]-flatCols[i*3+1])*t,
+          flatCols[i*3+2]+(towerCols[i*3+2]-flatCols[i*3+2])*t
+        );
+        mesh.setColorAt(i,col);
+      }
+      mesh.instanceColor.needsUpdate=true;
+      lastColorT=t;
+    }
+    const bulge=Math.sin(Math.PI*t)*0.55;       // 中间态飞散
+    const sizeFlat=cell*0.94;
+    const sizeTower=0.15;  // 字母为实心点阵，方块略大更饱满
+    const s=sizeFlat+(sizeTower-sizeFlat)*t;
+
+    group.rotation.y=rotY;
+    group.rotation.x=rotX;
+
+    for(let i=0;i<M;i++){
+      const fx=flatPos[i*3],fy=flatPos[i*3+1],fz=flatPos[i*3+2];
+      const tx=towerPos[i*3],ty=towerPos[i*3+1],tz=towerPos[i*3+2];
+      const bx=burst[i*3]*bulge,by=burst[i*3+1]*bulge,bz=burst[i*3+2]*bulge;
+      dummy.position.set(
+        fx+(tx-fx)*t + bx,
+        fy+(ty-fy)*t + by,
+        fz+(tz-fz)*t + bz
+      );
+      dummy.scale.set(s,s,s);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i,dummy.matrix);
+    }
+    mesh.instanceMatrix.needsUpdate=true;
+
+    shadow.material.opacity = 0.0;  // 悬浮字母不需要地面投影
+
+    renderer.render(scene,camera);
+  }
+  animate();
+  syncButtons();
+  </script>
+</body>
+</html>
